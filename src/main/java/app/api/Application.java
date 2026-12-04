@@ -11,11 +11,14 @@ import app.dao.LessonDAOImpl;
 import app.dao.StudentDAOImpl;
 import app.dto.DrivingAiRequestDTO;
 import app.entities.Role;
+import app.exceptions.ApiException;
 import app.security.Filter;
+import app.services.BookingService;
 import app.services.DrivingAiService;
 import io.javalin.Javalin;
 import io.javalin.http.HandlerType;
 import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -39,7 +42,7 @@ public class Application {
             try {
                 return drivingAiService.askDrivingAssistant(question);
             } catch (IOException e) {
-                throw new RuntimeException(e);
+                return CompletableFuture.failedFuture(e);
             }
         });
     }
@@ -53,10 +56,12 @@ public class Application {
         LessonDAOImpl lessonDAO = new LessonDAOImpl(emf);
         BookingDAOImpl bookingDAO = new BookingDAOImpl(emf);
 
+        BookingService bookingService = new BookingService(bookingDAO, studentDAO, lessonDAO);
+
         StudentController studentController = new StudentController(studentDAO);
         InstructorController instructorController = new InstructorController(instructorDAO);
         LessonController lessonController = new LessonController(lessonDAO, instructorDAO);
-        BookingController bookingController = new BookingController(bookingDAO, studentDAO, lessonDAO);
+        BookingController bookingController = new BookingController(bookingDAO, bookingService);
 
         StudentRoutes studentRoutes = new StudentRoutes(studentController);
         InstructorRoutes instructorRoutes = new InstructorRoutes(instructorController);
@@ -64,16 +69,21 @@ public class Application {
         BookingRoutes bookingRoutes = new BookingRoutes(bookingController);
 
         Javalin app = Javalin.create();
-
         Filter filter = new Filter();
+
+        app.before(ctx -> logger.info("{} {}", ctx.method(), ctx.path()));
 
         app.before(ctx -> {
             String path = ctx.path();
 
-            boolean isRegistration = path.equals("/api/students") && ctx.method() == HandlerType.POST;
-            boolean isStudentLogin = path.equals("/api/students/login") && ctx.method() == HandlerType.POST;
-            boolean isInstructorLogin = path.equals("/api/instructors/login") && ctx.method() == HandlerType.POST;
-            boolean isHealth = path.equals("/api/health");
+            boolean isRegistration = path.equals("/api/students")
+                    && ctx.method() == HandlerType.POST;
+            boolean isStudentLogin = path.equals("/api/students/login")
+                    && ctx.method() == HandlerType.POST;
+            boolean isInstructorLogin = path.equals("/api/instructors/login")
+                    && ctx.method() == HandlerType.POST;
+            boolean isHealth = path.equals("/api/health")
+                    && ctx.method() == HandlerType.GET;
 
             if (path.startsWith("/api/")
                     && !isRegistration
@@ -88,13 +98,24 @@ public class Application {
             }
         });
 
+        app.exception(ApiException.class, (exception, ctx) -> {
+            int status = exception.getCode();
+            ctx.status(status);
+            ctx.json(new ErrorResponse(status, exception.getMessage()));
+        });
+
         app.exception(Exception.class, (exception, ctx) -> {
+            if (isDuplicateLessonBooking(exception)) {
+                ctx.status(400);
+                ctx.json(new ErrorResponse(400, "Lesson is already booked"));
+                return;
+            }
+
             logger.error("Unhandled error on {} {}", ctx.method(), ctx.path(), exception);
             ctx.status(500);
             ctx.json(new ErrorResponse(500, "Internal server error"));
         });
 
-        app.before(ctx -> logger.info("{} {}", ctx.method(), ctx.path()));
         app.after(ctx -> logger.info("{} {} -> {}", ctx.method(), ctx.path(), ctx.status()));
 
         app.get("/api/health", ctx ->
@@ -102,15 +123,20 @@ public class Application {
         );
 
         app.post("/api/ai/driving-advice", ctx -> {
-            DrivingAiRequestDTO request = ctx.bodyAsClass(DrivingAiRequestDTO.class);
+            DrivingAiRequestDTO request = ctx.bodyValidator(DrivingAiRequestDTO.class)
+                    .check(body -> body.question() != null && !body.question().isBlank(),
+                            "Question is required")
+                    .check(body -> body.question() == null || body.question().length() <= 2000,
+                            "Question must be at most 2000 characters")
+                    .get();
 
-            if (request.question() == null || request.question().isBlank()) {
-                ctx.status(400);
-                ctx.json(new ErrorResponse(400, "Question is required"));
-                return;
+            String answer;
+            try {
+                answer = aiService.apply(request.question().strip()).join();
+            } catch (RuntimeException e) {
+                logger.warn("Driving assistant request failed", e);
+                throw new ApiException(502, "Driving assistant is temporarily unavailable");
             }
-
-            String answer = aiService.apply(request.question()).join();
 
             ctx.json(Map.of("answer", answer));
         });
@@ -121,5 +147,18 @@ public class Application {
         bookingRoutes.register(app);
 
         return app;
+    }
+
+    private static boolean isDuplicateLessonBooking(Throwable cause) {
+        while (cause != null) {
+            if (cause instanceof ConstraintViolationException violation
+                    && "uk_bookings_lesson".equals(violation.getConstraintName())) {
+                return true;
+            }
+
+            cause = cause.getCause();
+        }
+
+        return false;
     }
 }

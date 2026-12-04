@@ -11,6 +11,7 @@ public class BookingRoutes {
 
     public void register(Javalin app) {
         app.get("/api/bookings", controller::getAll);
+        app.get("/api/bookings/me", controller::getMyBookings);
         app.get("/api/bookings/{id}", controller::getById);
         app.post("/api/bookings", controller::create);
         app.put("/api/bookings/{id}", controller::update);

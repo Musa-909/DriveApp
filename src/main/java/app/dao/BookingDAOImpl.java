@@ -25,8 +25,8 @@ public class BookingDAOImpl implements BookingDAO {
             em.getTransaction().begin();
             em.persist(booking);
             em.getTransaction().commit();
+            return booking;
         }
-        return booking;
     }
 
     @Override
@@ -43,6 +43,18 @@ public class BookingDAOImpl implements BookingDAO {
                     "SELECT b FROM Booking b",
                     Booking.class
             ).getResultList();
+        }
+    }
+
+    @Override
+    public List<Booking> getByStudentId(int studentId) {
+        try (EntityManager em = emf.createEntityManager()) {
+            return em.createQuery(
+                            "SELECT b FROM Booking b WHERE b.student.id = :studentId",
+                            Booking.class
+                    )
+                    .setParameter("studentId", studentId)
+                    .getResultList();
         }
     }
 
@@ -74,10 +86,10 @@ public class BookingDAOImpl implements BookingDAO {
     @Override
     public boolean existsByLessonId(int lessonId) {
         try (EntityManager em = emf.createEntityManager()) {
-
             Long count = em.createQuery(
                             "SELECT COUNT(b) FROM Booking b WHERE b.lesson.id = :lessonId",
-                            Long.class)
+                            Long.class
+                    )
                     .setParameter("lessonId", lessonId)
                     .getSingleResult();
 

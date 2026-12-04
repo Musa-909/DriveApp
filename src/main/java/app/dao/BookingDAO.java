@@ -12,6 +12,8 @@ public interface BookingDAO {
 
     List<Booking> getAll();
 
+    List<Booking> getByStudentId(int studentId);
+
     Booking update(Booking booking);
 
     void delete(int id);

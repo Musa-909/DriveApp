@@ -1,28 +1,38 @@
+@baseUrl = http://localhost:7070
+@studentEmail = bookingtest@example.com
+@studentPassword = BookingTest123!
 
-POST https://driveapp.website/api/students
+### 1. Tjek at backenden kører
+GET {{baseUrl}}/api/health
+
+### 2. Opret en ny testelev
+POST {{baseUrl}}/api/students
 Content-Type: application/json
 
 {
-  "name": "Oliver Jensen",
-  "email": "oliver.produktion@test.dk",
-  "password": "Test1234!",
-  "phoneNumber": "12345678"
+  "name": "Booking Testelev",
+  "email": "{{studentEmail}}",
+  "phoneNumber": "12345678",
+  "password": "{{studentPassword}}"
 }
-###
-GET https://driveapp.website/api/students
-Accept: application/json
 
-### Login som kørelærer
-POST https://driveapp.website/api/instructors/login
+### 3. Log ind og gem JWT
+POST {{baseUrl}}/api/students/login
 Content-Type: application/json
 
 {
-  "email": "musa@gmail.com",
-  "password": "Musa123"
+  "email": "{{studentEmail}}",
+  "password": "{{studentPassword}}"
 }
 
+> {%
+    client.global.clear("studentToken");
+    if (response.status === 200 && response.body.token) {
+        client.global.set("studentToken", response.body.token);
+    }
+%}
 
-### Hent alle elever
-GET https://driveapp.website/api/students
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJEcml2ZUFwcCIsInN1YiI6IjIiLCJyb2xlIjoiSU5TVFJVQ1RPUiIsImlhdCI6MTc5MjkzNTUxMCwiZXhwIjoxNzkyOTM2MDEwfQ.xqsFI_ehn9_ymIyJysGGfO10ILGK3vCIS_6z4e1XB6Q
+### 4. Hent mine bookinger
+GET {{baseUrl}}/api/bookings/me
+Authorization: Bearer {{studentToken}}
 Accept: application/json

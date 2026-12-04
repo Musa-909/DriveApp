@@ -30,9 +30,7 @@ public class AiApiTest extends DatabaseTest {
     void startApi() {
 
         // This is a fake ai, so no real Gemini api calls
-        app = Application.createApp(emf, question -> CompletableFuture.completedFuture(
-                        "Test answer: ABS prevents wheels from locking.")
-        ).start(0);
+        app = Application.createApp(emf, question -> CompletableFuture.completedFuture("Test answer: ABS prevents wheels from locking.")).start(0);
 
         RestAssured.baseURI = "http://localhost";
         RestAssured.port = app.port();

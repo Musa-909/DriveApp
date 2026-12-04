@@ -1,15 +1,12 @@
 package app.api;
 
-import app.dao.BookingDAOImpl;
-import app.dao.LessonDAOImpl;
-import app.dao.StudentDAOImpl;
+import app.dao.BookingDAO;
 import app.dto.BookingRequestDTO;
 import app.dto.BookingResponseDTO;
 import app.entities.Booking;
-import app.entities.Lesson;
 import app.entities.Role;
-import app.entities.Student;
 import app.security.Filter;
+import app.services.BookingService;
 import io.javalin.http.Context;
 import lombok.RequiredArgsConstructor;
 
@@ -18,9 +15,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class BookingController {
 
-    private final BookingDAOImpl bookingDAO;
-    private final StudentDAOImpl studentDAO;
-    private final LessonDAOImpl lessonDAO;
+    private final BookingDAO bookingDAO;
+    private final BookingService bookingService;
     private final Filter filter = new Filter();
 
     public void getAll(Context ctx) {
@@ -35,15 +31,23 @@ public class BookingController {
         ctx.json(bookings);
     }
 
+    public void getMyBookings(Context ctx) {
+        filter.authorize(ctx, Role.STUDENT);
+
+        int studentId = ctx.attribute("userId");
+
+        List<BookingResponseDTO> bookings = bookingDAO.getByStudentId(studentId)
+                .stream()
+                .map(this::toResponse)
+                .toList();
+
+        ctx.status(200);
+        ctx.json(bookings);
+    }
+
     public void getById(Context ctx) {
         int id = getId(ctx);
-        Booking booking = bookingDAO.getById(id);
-
-        if (booking == null) {
-            ctx.status(404);
-            ctx.json(new ErrorResponse(404, "Booking not found"));
-            return;
-        }
+        Booking booking = bookingService.getBooking(id);
 
         filter.authorizeStudent(ctx, booking.getStudent().getId());
 
@@ -56,34 +60,7 @@ public class BookingController {
 
         filter.authorizeStudent(ctx, request.studentId());
 
-        Student student = studentDAO.getById(request.studentId());
-
-        if (student == null) {
-            ctx.status(404);
-            ctx.json(new ErrorResponse(404, "Student not found"));
-            return;
-        }
-
-        Lesson lesson = lessonDAO.getById(request.lessonId());
-
-        if (lesson == null) {
-            ctx.status(404);
-            ctx.json(new ErrorResponse(404, "Lesson not found"));
-            return;
-        }
-
-        if (bookingDAO.existsByLessonId(request.lessonId())) {
-            ctx.status(400);
-            ctx.json(new ErrorResponse(400, "Lesson is already booked"));
-            return;
-        }
-
-        Booking booking = new Booking(request.bookingTime());
-
-        booking.setStudent(student);
-        booking.setLesson(lesson);
-
-        Booking savedBooking = bookingDAO.create(booking);
+        Booking savedBooking = bookingService.createBooking(request);
 
         ctx.status(201);
         ctx.json(toResponse(savedBooking));
@@ -93,37 +70,8 @@ public class BookingController {
         filter.authorize(ctx, Role.INSTRUCTOR);
 
         int id = getId(ctx);
-        Booking booking = bookingDAO.getById(id);
-
-        if (booking == null) {
-            ctx.status(404);
-            ctx.json(new ErrorResponse(404, "Booking not found"));
-            return;
-        }
-
         BookingRequestDTO request = getValidatedRequest(ctx);
-
-        Student student = studentDAO.getById(request.studentId());
-
-        if (student == null) {
-            ctx.status(404);
-            ctx.json(new ErrorResponse(404, "Student not found"));
-            return;
-        }
-
-        Lesson lesson = lessonDAO.getById(request.lessonId());
-
-        if (lesson == null) {
-            ctx.status(404);
-            ctx.json(new ErrorResponse(404, "Lesson not found"));
-            return;
-        }
-
-        booking.setBookingTime(request.bookingTime());
-        booking.setStudent(student);
-        booking.setLesson(lesson);
-
-        Booking updatedBooking = bookingDAO.update(booking);
+        Booking updatedBooking = bookingService.updateBooking(id, request);
 
         ctx.status(200);
         ctx.json(toResponse(updatedBooking));
@@ -131,13 +79,7 @@ public class BookingController {
 
     public void delete(Context ctx) {
         int id = getId(ctx);
-        Booking booking = bookingDAO.getById(id);
-
-        if (booking == null) {
-            ctx.status(404);
-            ctx.json(new ErrorResponse(404, "Booking not found"));
-            return;
-        }
+        Booking booking = bookingService.getBooking(id);
 
         filter.authorizeStudent(ctx, booking.getStudent().getId());
 
