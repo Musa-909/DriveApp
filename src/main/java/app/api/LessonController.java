@@ -145,17 +145,20 @@ public class LessonController {
                 .check(request -> request.lessonTime() != null, "Lesson time is required")
                 .check(request -> request.durationMinutes() > 0, "Duration must be greater than 0")
                 .check(request -> request.lessonType() != null, "Lesson type is required")
-                .check(request -> request.instructorId() > 0, "Instructor id must be greater than 0")
+                .check(request -> request.instructorId() > 0, "Instructor id is required")
                 .get();
     }
 
     private LessonResponseDTO toResponse(Lesson lesson) {
+        Instructor instructor = lesson.getInstructor();
+
         return new LessonResponseDTO(
                 lesson.getId(),
                 lesson.getLessonTime(),
                 lesson.getDurationMinutes(),
                 lesson.getLessonType(),
-                lesson.getInstructor().getId()
+                instructor.getId(),
+                instructor.getName()
         );
     }
 }

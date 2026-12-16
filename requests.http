@@ -1,38 +1,10 @@
-@baseUrl = http://localhost:7070
-@studentEmail = bookingtest@example.com
-@studentPassword = BookingTest123!
-
-### 1. Tjek at backenden kører
-GET {{baseUrl}}/api/health
-
-### 2. Opret en ny testelev
-POST {{baseUrl}}/api/students
+### Create instructor
+POST http://localhost:7070/api/instructors
 Content-Type: application/json
 
 {
-  "name": "Booking Testelev",
-  "email": "{{studentEmail}}",
+  "name": "Test Kørelærer",
+  "email": "instructor@test.dk",
   "phoneNumber": "12345678",
-  "password": "{{studentPassword}}"
+  "password": "Test1234!"
 }
-
-### 3. Log ind og gem JWT
-POST {{baseUrl}}/api/students/login
-Content-Type: application/json
-
-{
-  "email": "{{studentEmail}}",
-  "password": "{{studentPassword}}"
-}
-
-> {%
-    client.global.clear("studentToken");
-    if (response.status === 200 && response.body.token) {
-        client.global.set("studentToken", response.body.token);
-    }
-%}
-
-### 4. Hent mine bookinger
-GET {{baseUrl}}/api/bookings/me
-Authorization: Bearer {{studentToken}}
-Accept: application/json

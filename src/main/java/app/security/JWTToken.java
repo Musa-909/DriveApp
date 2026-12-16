@@ -1,3 +1,4 @@
+
 package app.security;
 
 import app.entities.Role;
@@ -10,6 +11,7 @@ import java.util.Date;
 
 public class JWTToken {
 
+    private static final long TOKEN_EXPIRATION = 24 * 60 * 60 * 1000L;
 
     public static String generateToken(int userId, Role role) {
 
@@ -24,7 +26,9 @@ public class JWTToken {
                 .withSubject(String.valueOf(userId))
                 .withClaim("role", role.name())
                 .withIssuedAt(new Date())
-                .withExpiresAt(new Date(System.currentTimeMillis() + 500000))
+                .withExpiresAt(new Date(
+                        System.currentTimeMillis() + TOKEN_EXPIRATION
+                ))
                 .sign(Algorithm.HMAC256(secret));
     }
 

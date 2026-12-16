@@ -106,7 +106,12 @@ public class BookingController {
                 booking.getId(),
                 booking.getBookingTime(),
                 booking.getStudent().getId(),
-                booking.getLesson().getId()
+                booking.getLesson().getId(),
+                booking.getLesson().getLessonTime(),
+                booking.getLesson().getDurationMinutes(),
+                booking.getLesson().getLessonType(),
+                booking.getLesson().getInstructor() != null ? booking.getLesson().getInstructor().getName() : null,
+                booking.getStudent().getName()
         );
     }
 }
