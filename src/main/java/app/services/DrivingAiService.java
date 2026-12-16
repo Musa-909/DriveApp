@@ -50,9 +50,22 @@ public class DrivingAiService {
             "Jeg kan hjælpe med spørgsmål om kørekort, køreundervisning og trafikregler.";
 
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(5))
-            .build();
+    private final HttpClient httpClient;
+    private final String apiKey;
+    private final String apiUrl;
+
+    public DrivingAiService() {
+        this(API_KEY, API_URL);
+    }
+
+    DrivingAiService(String apiKey, String apiUrl) {
+        this.apiKey = apiKey;
+        this.apiUrl = apiUrl;
+
+        this.httpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(5))
+                .build();
+    }
 
     public CompletableFuture<String> askDrivingAssistant(String question) throws IOException {
         return sendToGemini(DRIVING_INSTRUCTION, question)
@@ -74,7 +87,7 @@ public class DrivingAiService {
     }
 
     private CompletableFuture<String> sendToGemini(String instruction, String input) {
-        if (API_KEY == null || API_KEY.isBlank()) {
+        if (apiKey == null || apiKey.isBlank()) {
             return CompletableFuture.failedFuture(
                     new IllegalStateException("GEMINI_API_KEY is missing")
             );
@@ -92,6 +105,7 @@ public class DrivingAiService {
         );
 
         String jsonBody;
+
         try {
             jsonBody = objectMapper.writeValueAsString(body);
         } catch (IOException e) {
@@ -99,10 +113,10 @@ public class DrivingAiService {
         }
 
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(API_URL))
+                .uri(URI.create(apiUrl))
                 .timeout(Duration.ofSeconds(20))
                 .header("Content-Type", "application/json")
-                .header("x-goog-api-key", API_KEY)
+                .header("x-goog-api-key", apiKey)
                 .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
                 .build();
 
