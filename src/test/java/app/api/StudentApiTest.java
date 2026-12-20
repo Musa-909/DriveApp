@@ -1,4 +1,3 @@
-
 package app.api;
 
 import app.testutils.ApiTest;
@@ -38,10 +37,10 @@ class StudentApiTest extends ApiTest {
                 .then().statusCode(200).extract().path("token");
     }
 
-    //Students CRUD test functions
+    // Students CRUD test functions
+
     @Test
     void healthCheckTest() {
-
         given()
                 .when()
                 .get("/api/health")
@@ -52,7 +51,6 @@ class StudentApiTest extends ApiTest {
 
     @Test
     void getAllStudentsTest() {
-
         given()
                 .header("Authorization", "Bearer " + instructorToken())
                 .when()
@@ -60,12 +58,10 @@ class StudentApiTest extends ApiTest {
                 .then()
                 .statusCode(200)
                 .body("$", notNullValue());
-
     }
 
     @Test
     void createStudentTest() {
-
         String json = """
                 {
                     "name": "Test Student",
@@ -141,7 +137,6 @@ class StudentApiTest extends ApiTest {
 
     @Test
     void getStudentByIdShouldReturn404() {
-
         given()
                 .header("Authorization", "Bearer " + instructorToken())
                 .pathParam("id", 99999)
@@ -152,8 +147,8 @@ class StudentApiTest extends ApiTest {
                 .body("message", equalTo("Student not found"));
     }
 
+    // Instructor CRUD test functions
 
-    //Instructor CRUD test functions
     @Test
     void getAllInstructorsTest() {
         given()
@@ -165,10 +160,8 @@ class StudentApiTest extends ApiTest {
                 .body("$", notNullValue());
     }
 
-
     @Test
     void createInstructorTest() {
-
         String json = """
                 {
                     "name": "Test Instructor",
@@ -206,16 +199,58 @@ class StudentApiTest extends ApiTest {
     @Test
     void updateInstructorTest() {
         int id = createTestInstructor();
+        String token = loginTestInstructor(id);
 
         String email = "updated-" + UUID.randomUUID() + "@instructor.dk";
+
         String json = """
                 {
                   "name": "Updated Instructor",
                   "email": "%s",
-                  "phoneNumber": "88888888",
-                  "password": "Test1234"
+                  "phoneNumber": "88888888"
                 }
                 """.formatted(email);
+
+        given()
+                .header("Authorization", "Bearer " + token)
+                .contentType("application/json")
+                .body(json)
+                .pathParam("id", id)
+                .when()
+                .put("/api/instructors/{id}")
+                .then()
+                .statusCode(200)
+                .body("id", equalTo(id))
+                .body("name", equalTo("Updated Instructor"))
+                .body("email", equalTo(email))
+                .body("phoneNumber", equalTo("88888888"));
+    }
+
+    @Test
+    void deleteInstructorTest() {
+        int id = createTestInstructor();
+        String token = loginTestInstructor(id);
+
+        given()
+                .header("Authorization", "Bearer " + token)
+                .pathParam("id", id)
+                .when()
+                .delete("/api/instructors/{id}")
+                .then()
+                .statusCode(204);
+    }
+
+    @Test
+    void instructorCannotUpdateAnotherInstructorTest() {
+        int id = createTestInstructor();
+
+        String json = """
+                {
+                  "name": "Unauthorized Update",
+                  "email": "unauthorized-%s@test.dk",
+                  "phoneNumber": "88888888"
+                }
+                """.formatted(UUID.randomUUID());
 
         given()
                 .header("Authorization", "Bearer " + instructorToken())
@@ -225,13 +260,11 @@ class StudentApiTest extends ApiTest {
                 .when()
                 .put("/api/instructors/{id}")
                 .then()
-                .statusCode(200)
-                .body("name", equalTo("Updated Instructor"))
-                .body("email", equalTo(email));
+                .statusCode(403);
     }
 
     @Test
-    void deleteInstructorTest() {
+    void instructorCannotDeleteAnotherInstructorTest() {
         int id = createTestInstructor();
 
         given()
@@ -240,9 +273,8 @@ class StudentApiTest extends ApiTest {
                 .when()
                 .delete("/api/instructors/{id}")
                 .then()
-                .statusCode(204);
+                .statusCode(403);
     }
-
 
     // Lesson CRUD test functions
 
@@ -335,9 +367,6 @@ class StudentApiTest extends ApiTest {
                 .then()
                 .statusCode(204);
     }
-
-
-
 
     // Booking CRUD test functions
 
@@ -432,10 +461,8 @@ class StudentApiTest extends ApiTest {
                 .statusCode(204);
     }
 
-
     @Test
     void createStudentWithHashedPasswordTest() {
-
         String json = """
             {
                 "name": "BCrypt Test",
@@ -465,8 +492,6 @@ class StudentApiTest extends ApiTest {
         assertTrue(BCrypt.checkpw("Test1234", student.getPassword()));
     }
 
-
-
     @Test
     void loginWithWrongPasswordTest() {
         String email = "student-" + UUID.randomUUID() + "@test.dk";
@@ -487,7 +512,6 @@ class StudentApiTest extends ApiTest {
                 .then()
                 .statusCode(401);
     }
-
 
     @Test
     void loginStudentJWTTest() {
@@ -511,8 +535,6 @@ class StudentApiTest extends ApiTest {
                 .body("message", equalTo("Login successful"))
                 .body("token", notNullValue());
     }
-
-
 
     @Test
     void getAvailableLessonsTest() {
@@ -541,6 +563,8 @@ class StudentApiTest extends ApiTest {
                 .then()
                 .statusCode(403);
     }
+
+    // Helper methods
 
     private int createTestStudent() {
         return createTestStudent("student-" + UUID.randomUUID() + "@test.dk");
@@ -589,8 +613,32 @@ class StudentApiTest extends ApiTest {
                 .path("id");
     }
 
+    private String loginTestInstructor(int instructorId) {
+        String email = new InstructorDAOImpl(emf)
+                .getById(instructorId)
+                .getEmail();
+
+        String json = """
+                {
+                    "email": "%s",
+                    "password": "%s"
+                }
+                """.formatted(email, TEST_PASSWORD);
+
+        return given()
+                .contentType("application/json")
+                .body(json)
+                .when()
+                .post("/api/instructors/login")
+                .then()
+                .statusCode(200)
+                .extract()
+                .path("token");
+    }
+
     private int createTestLesson() {
         int instructorId = createTestInstructor();
+
         String json = """
                 {
                     "lessonTime": "2026-11-25T14:00:00",
@@ -637,6 +685,7 @@ class StudentApiTest extends ApiTest {
         int studentId = createTestStudent();
         int lessonId = createTestLesson();
         String token = loginTestStudent(studentId);
+
         String json = """
                 {
                     "bookingTime": "2026-11-25T14:00:00",
@@ -715,5 +764,4 @@ class StudentApiTest extends ApiTest {
                 .then()
                 .statusCode(401);
     }
-
 }
