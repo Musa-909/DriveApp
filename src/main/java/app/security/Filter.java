@@ -67,4 +67,17 @@ public class Filter {
             throw new ForbiddenResponse("You can only access your own information");
         }
     }
+
+    public void authorizeInstructor(Context ctx, int instructorId) {
+        String role = ctx.attribute("role");
+        Integer userId = ctx.attribute("userId");
+
+        if (role == null || userId == null) {
+            throw new UnauthorizedResponse("User is not authenticated");
+        }
+
+        if (!role.equals(Role.INSTRUCTOR.name()) || !userId.equals(instructorId)) {
+            throw new ForbiddenResponse("You can only access your own information");
+        }
+    }
 }

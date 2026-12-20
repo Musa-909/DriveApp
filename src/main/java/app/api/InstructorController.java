@@ -79,9 +79,9 @@ public class InstructorController {
     }
 
     public void update(Context ctx) {
-        filter.authorize(ctx, Role.INSTRUCTOR);
-
         int id = getId(ctx);
+        filter.authorizeInstructor(ctx, id);
+
         Instructor instructor = instructorDAO.getById(id);
 
         if (instructor == null) {
@@ -103,9 +103,9 @@ public class InstructorController {
     }
 
     public void delete(Context ctx) {
-        filter.authorize(ctx, Role.INSTRUCTOR);
-
         int id = getId(ctx);
+        filter.authorizeInstructor(ctx, id);
+
         Instructor instructor = instructorDAO.getById(id);
 
         if (instructor == null) {
@@ -132,7 +132,10 @@ public class InstructorController {
             return;
         }
 
-        String token = JWTToken.generateToken(instructor.getId(), instructor.getRole());
+        String token = JWTToken.generateToken(
+                instructor.getId(),
+                instructor.getRole()
+        );
 
         ctx.status(200);
         ctx.json(Map.of("message", "Login successful", "token", token));
